@@ -1,18 +1,15 @@
+// components/FlowWaveBackground.tsx
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
-import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
-import { GammaCorrectionShader } from "three/examples/jsm/shaders/GammaCorrectionShader.js";
-import { CopyShader } from "three/examples/jsm/shaders/CopyShader.js";
 
 const bgColor = "#03101d";
 const flameColor = "#4db3ff";
 const flameColor2 = "#b8e1ff";
 const flameAmt = 0.22;
 const atmoColor = "#8fd4ff";
-const atmoCount = 300;
 const atmoSize = 24;
 const atmoSpeed = 1.0;
 const colorLow = "#03101d";
@@ -35,7 +32,7 @@ const parallax = 1.2;
 const pointerRadius = 7.0;
 const pointerStrength = 0.9;
 
-const Lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp = (v: number, lo: number, hi: number) =>
   Math.max(lo, Math.min(hi, v));
 
@@ -60,9 +57,9 @@ float snoise(vec3 v){
   i = mod(i, 289.0);
   vec4 p = permute(permute(permute(i.z + vec4(0.0, i1.z, i2.z, 1.0)) + i.y + vec4(0.0, i1.y, i2.y, 1.0)) + i.x + vec4(0.0, i1.x, i2.x, 1.0));
   float n_ = 1.0/7.0; vec3 ns = n_ * D.wyz - D.xzx;
-  vec4 j = p - 49.0 * floor(p * ns.z *ns.z);
+  vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
   vec4 x_ = floor(j * ns.z); vec4 y_ = floor(j - 7.0 * x_);
-  vec4 x = x_ *ns.x + ns.yyyy; vec4 y = y_ *ns.x + ns.yyyy; vec4 h = 1.0 - abs(x) - abs(y);
+  vec4 x = x_ * ns.x + ns.yyyy; vec4 y = y_ * ns.x + ns.yyyy; vec4 h = 1.0 - abs(x) - abs(y);
   vec4 b0 = vec4(x.xy, y.xy); vec4 b1 = vec4(x.zw, y.zw);
   vec4 s0 = floor(b0)*2.0 + 1.0; vec4 s1 = floor(b1)*2.0 + 1.0; vec4 sh = -step(h, vec4(0.0));
   vec4 a0 = b0.xzyw + s0.xzyw*sh.xxyy; vec4 a1 = b1.xzyw + s1.xzyw*sh.zzww;
@@ -78,17 +75,22 @@ export default function FlowWaveBackground() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    if (!canvasRef.current) return;
-
     const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const isMobile = window.innerWidth < 768;
+    const getCappedDpr = () => Math.min(window.devicePixelRatio || 1, 1.5);
+
     const renderer = new THREE.WebGLRenderer({
       canvas,
-      antialias: true,
+      antialias: !isMobile,
       alpha: false,
+      powerPreference: "high-performance",
     });
-    renderer.setPixelRatio(window.devicePixelRatio);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.VSMShadowMap;
+    renderer.setPixelRatio(getCappedDpr());
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x000000);
@@ -100,21 +102,13 @@ export default function FlowWaveBackground() {
       0.1,
       400,
     );
-    camera.position.set(0, 7, 16);
-
-    const LAYERS = { NONE: 0, TORUS_SCENE: 1, BLOOM_SCENE: 2, ENTIRE_SCENE: 3 };
-    camera.layers.enable(LAYERS.TORUS_SCENE);
-    camera.layers.enable(LAYERS.BLOOM_SCENE);
-    camera.layers.enable(LAYERS.ENTIRE_SCENE);
+    camera.position.set(0, camStartY, camStartZ);
     scene.add(camera);
 
     const finalPass = new ShaderPass({
       uniforms: {
         iTime: { value: 0 },
         tDiffuse: { value: null },
-        torusTexture: { value: null },
-        bloomTexture: { value: null },
-        haloTexture: { value: null },
         uBg: { value: hexToVec3(bgColor) },
         uFlameA: { value: hexToVec3(flameColor) },
         uFlameB: { value: hexToVec3(flameColor2) },
@@ -122,67 +116,45 @@ export default function FlowWaveBackground() {
       },
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position, 1.0); }`,
       fragmentShader: `
-        uniform float iTime; uniform sampler2D tDiffuse; uniform sampler2D bloomTexture; uniform sampler2D torusTexture; uniform sampler2D haloTexture;
-        uniform vec3 uBg; uniform vec3 uFlameA; uniform vec3 uFlameB; uniform float uFlameAmt;
+        uniform float iTime;
+        uniform sampler2D tDiffuse;
+        uniform vec3 uBg;
+        uniform vec3 uFlameA;
+        uniform vec3 uFlameB;
+        uniform float uFlameAmt;
         varying vec2 vUv;
-        vec3 warp3d(vec3 pos, float t){ float curv=.8,a=1.9,b=0.7; pos*=2.;
-          pos.x+=curv*sin(t+a*pos.y)+t*b; pos.y+=curv*cos(t+a*pos.x);
-          pos.y+=curv*sin(t+a*pos.z)+t*b; pos.z+=curv*cos(t+a*pos.y);
-          pos.z+=curv*sin(t+a*pos.x)+t*b; pos.x+=curv*cos(t+a*pos.z);
-          return 0.5+0.5*cos(pos.xyz+vec3(1,2,4)); }
+        vec3 warp3d(vec3 pos, float t){
+          float curv = .8, a = 1.9, b = 0.7;
+          pos *= 2.;
+          pos.x += curv*sin(t+a*pos.y)+t*b; pos.y += curv*cos(t+a*pos.x);
+          pos.y += curv*sin(t+a*pos.z)+t*b; pos.z += curv*cos(t+a*pos.y);
+          pos.z += curv*sin(t+a*pos.x)+t*b; pos.x += curv*cos(t+a*pos.z);
+          return 0.5 + 0.5*cos(pos.xyz + vec3(1,2,4));
+        }
         void main(){
           vec2 uv = 2.*vUv - 1.;
           vec3 w = pow(warp3d(vec3(uv.x, sin(uv.y), uv.y), iTime*1.5), vec3(1.5));
-          vec3 flame = 1.5*uFlameA*w.x; flame*=w.y; flame += uFlameB*w.z;
+          vec3 flame = 1.5*uFlameA*w.x;
+          flame *= w.y;
+          flame += uFlameB*w.z;
           flame *= smoothstep(0.25, 1., abs(uv.y));
-          float md = smoothstep(-0.7, 1., -uv.y*uv.x); flame *= md*md;
+          float md = smoothstep(-0.7, 1., -uv.y*uv.x);
+          flame *= md*md;
           vec3 bg = uBg * (1.0 - 0.4 * length(uv));
-          vec3 halo = texture2D(haloTexture, vUv).xyz;
-          gl_FragColor = vec4(bg + flame*uFlameAmt + texture2D(bloomTexture, vUv).xyz + texture2D(torusTexture, vUv).xyz + texture2D(tDiffuse, vUv).xyz + halo, 1.);
+          gl_FragColor = vec4(bg + flame*uFlameAmt + texture2D(tDiffuse, vUv).xyz, 1.);
         }
       `,
     });
 
     const renderPass = new RenderPass(scene, camera);
-
-    const torusComposer = new EffectComposer(renderer);
-    torusComposer.renderToScreen = false;
-    torusComposer.addPass(renderPass);
-    torusComposer.addPass(new ShaderPass(GammaCorrectionShader));
-    torusComposer.addPass(
-      new UnrealBloomPass(
-        new THREE.Vector2(window.innerWidth, window.innerHeight),
-        0.22,
-        0.2,
-        0,
-      ),
-    );
-    torusComposer.addPass(new ShaderPass(CopyShader));
-
-    const bloomComposer = new EffectComposer(renderer);
-    bloomComposer.renderToScreen = false;
-    bloomComposer.addPass(renderPass);
-    bloomComposer.addPass(
-      new UnrealBloomPass(
-        new THREE.Vector2(window.innerWidth, window.innerHeight),
-        0.4,
-        0.55,
-        0,
-      ),
-    );
-    bloomComposer.addPass(new ShaderPass(GammaCorrectionShader));
-
     const finalComposer = new EffectComposer(renderer);
     finalComposer.addPass(renderPass);
     finalComposer.addPass(finalPass);
 
-    finalPass.uniforms.bloomTexture.value = bloomComposer.renderTarget1.texture;
-    finalPass.uniforms.torusTexture.value = torusComposer.renderTarget1.texture;
-
     const waveUniforms = {
       uTime: { value: 0 },
       uStream: { value: 0 },
-      uAppear: { value: 0 },
+      uAppear: { value: prefersReducedMotion ? 1 : 0 },
       uColLow: { value: hexToVec3(colorLow) },
       uColHigh: { value: hexToVec3(colorHigh) },
       uOpacity: { value: opacity },
@@ -246,20 +218,22 @@ export default function FlowWaveBackground() {
       `,
     });
 
-    const waveGeo = new THREE.SphereGeometry(4.2, 200, 600);
+    // Reduced from 200x600 (~120k vertices) for smooth 60fps across devices
+    const waveGeo = isMobile
+      ? new THREE.SphereGeometry(4.2, 80, 180)
+      : new THREE.SphereGeometry(4.2, 130, 320);
     const wavePoints = new THREE.Points(waveGeo, waveMaterial);
     wavePoints.frustumCulled = false;
-    wavePoints.layers.enable(LAYERS.ENTIRE_SCENE);
 
     const group = new THREE.Group();
     group.add(wavePoints);
     scene.add(group);
 
-    const N = Math.round(atmoCount);
-    const positions = new Float32Array(N * 3);
-    const sizes = new Float32Array(N);
-    const seeds = new Float32Array(N);
-    for (let i = 0; i < N; i++) {
+    const atmoCount = isMobile ? 140 : 260;
+    const positions = new Float32Array(atmoCount * 3);
+    const sizes = new Float32Array(atmoCount);
+    const seeds = new Float32Array(atmoCount);
+    for (let i = 0; i < atmoCount; i++) {
       positions[i * 3] = 2 * Math.random() - 1;
       positions[i * 3 + 1] = 2 * Math.random() - 1;
       positions[i * 3 + 2] = 2 * Math.random() - 1;
@@ -282,8 +256,8 @@ export default function FlowWaveBackground() {
         uColor: { value: hexToVec3(atmoColor) },
         uRes: {
           value: new THREE.Vector2(
-            window.innerWidth * window.devicePixelRatio,
-            window.innerHeight * window.devicePixelRatio,
+            window.innerWidth * getCappedDpr(),
+            window.innerHeight * getCappedDpr(),
           ),
         },
       },
@@ -312,15 +286,7 @@ export default function FlowWaveBackground() {
 
     const atmoPts = new THREE.Points(atmoGeo, atmoMat);
     atmoPts.frustumCulled = false;
-    atmoPts.layers.enable(LAYERS.ENTIRE_SCENE);
     scene.add(atmoPts);
-
-    atmoPts.onBeforeRender = () => {
-      const t = performance.now() / 1000;
-      atmoMat.uniforms.uTime.value = t * atmoSpeed * 8.0;
-      atmoPts.position.copy(camera.position);
-      finalPass.uniforms.iTime.value = t;
-    };
 
     let scrollTarget = 0;
     let scrollSmooth = 0;
@@ -382,41 +348,46 @@ export default function FlowWaveBackground() {
         const t = performance.now() / 1000;
         const dt = Math.min(0.05, t - this.t0);
         this.t0 = t;
-        waveUniforms.uTime.value = t;
 
-        this.stream += dt * (flow * 2.0) * 4.0;
-        waveUniforms.uStream.value = this.stream;
+        if (!prefersReducedMotion) {
+          waveUniforms.uTime.value = t;
+          this.stream += dt * (flow * 2.0) * 4.0;
+          waveUniforms.uStream.value = this.stream;
+          atmoMat.uniforms.uTime.value = t * atmoSpeed * 8.0;
+          finalPass.uniforms.iTime.value = t;
+        }
+
         waveUniforms.uWaveHeight.value =
           waveHeight * (1 + scroll * 2.0 * scrollRise);
 
         const ea = Math.min(scroll / 0.6, 1.0);
         const e = ea * ea * (3 - 2 * ea);
-        const camY = Lerp(camStartY, camEndY, e);
-        const camZ = Lerp(camStartZ, camEndZ, e);
+        const camY = lerp(camStartY, camEndY, e);
+        const camZ = lerp(camStartZ, camEndZ, e);
         camera.position.set(m.x * parallax, camY + m.y * parallax * 0.3, camZ);
         camera.lookAt(
           m.x * parallax * 0.5,
-          Lerp(0.0, 0.6, e),
-          Lerp(lookStartZ, lookEndZ, e),
+          lerp(0.0, 0.6, e),
+          lerp(lookStartZ, lookEndZ, e),
         );
+        atmoPts.position.copy(camera.position);
         group.rotation.x = -tilt;
         group.rotation.y = 0;
-        updatePointerWorld();
 
-        waveUniforms.uCursor.value.copy(POINTER.world);
-        waveUniforms.uActivity.value = POINTER.activity;
-        const elapsed = (performance.now() - this.appearStart) / 1000;
-        waveUniforms.uAppear.value = Math.max(
-          0,
-          Math.min(1, (elapsed - 0.2) / 1.4),
-        );
+        if (!prefersReducedMotion) {
+          updatePointerWorld();
+          waveUniforms.uCursor.value.copy(POINTER.world);
+          waveUniforms.uActivity.value = POINTER.activity;
+          const elapsed = (performance.now() - this.appearStart) / 1000;
+          waveUniforms.uAppear.value = clamp((elapsed - 0.2) / 1.4, 0, 1);
+        }
       },
     };
 
     const resize = () => {
       const w = window.innerWidth;
       const h = window.innerHeight;
-      const dpr = window.devicePixelRatio;
+      const dpr = getCappedDpr();
 
       renderer.setPixelRatio(dpr);
       renderer.setSize(w, h, false);
@@ -424,64 +395,83 @@ export default function FlowWaveBackground() {
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
 
-      torusComposer.setPixelRatio(dpr);
-      torusComposer.setSize(w, h);
-      bloomComposer.setPixelRatio(dpr);
-      bloomComposer.setSize(w, h);
       finalComposer.setPixelRatio(dpr);
       finalComposer.setSize(w, h);
 
       atmoMat.uniforms.uRes.value.set(w * dpr, h * dpr);
       handleScroll();
+
+      if (prefersReducedMotion) {
+        sceneObj.render(scrollTarget, { x: 0, y: 0 });
+        finalComposer.render();
+      }
     };
 
-    let frameId: number;
+    let frameId: number | null = null;
     const animate = () => {
       frameId = requestAnimationFrame(animate);
 
-      scrollSmooth = Lerp(scrollSmooth, scrollTarget, 0.08);
-      scrollCurrent = Lerp(scrollCurrent, scrollSmooth, 0.06);
-      mouse.x = Lerp(mouse.x, mouseTarget.x, 0.06);
-      mouse.y = Lerp(mouse.y, mouseTarget.y, 0.06);
+      scrollSmooth = lerp(scrollSmooth, scrollTarget, 0.08);
+      scrollCurrent = lerp(scrollCurrent, scrollSmooth, 0.06);
+      mouse.x = lerp(mouse.x, mouseTarget.x, 0.06);
+      mouse.y = lerp(mouse.y, mouseTarget.y, 0.06);
 
       sceneObj.render(scrollCurrent, mouse);
-
-      camera.layers.set(LAYERS.TORUS_SCENE);
-      torusComposer.render();
-
-      camera.layers.set(LAYERS.BLOOM_SCENE);
-      bloomComposer.render();
-
-      camera.layers.set(LAYERS.ENTIRE_SCENE);
       finalComposer.render();
     };
 
+    const handleVisibilityChange = () => {
+      if (prefersReducedMotion) return;
+      if (document.hidden) {
+        if (frameId !== null) {
+          cancelAnimationFrame(frameId);
+          frameId = null;
+        }
+      } else if (frameId === null) {
+        sceneObj.t0 = performance.now() / 1000;
+        animate();
+      }
+    };
+
     window.addEventListener("scroll", handleScroll, { passive: true });
-    window.addEventListener("mousemove", handleMouseMove, { passive: true });
-    window.addEventListener("mouseout", handleMouseOut);
     window.addEventListener("resize", resize);
 
+    if (!prefersReducedMotion) {
+      window.addEventListener("mousemove", handleMouseMove, { passive: true });
+      window.addEventListener("mouseout", handleMouseOut);
+      document.addEventListener("visibilitychange", handleVisibilityChange);
+    }
+
     resize();
-    animate();
+    if (prefersReducedMotion) {
+      sceneObj.render(scrollTarget, { x: 0, y: 0 });
+      finalComposer.render();
+    } else {
+      animate();
+    }
 
     return () => {
-      cancelAnimationFrame(frameId);
+      if (frameId !== null) cancelAnimationFrame(frameId);
       window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("resize", resize);
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("mouseout", handleMouseOut);
-      window.removeEventListener("resize", resize);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
 
-      renderer.dispose();
+      finalComposer.dispose();
+      finalPass.dispose();
       waveGeo.dispose();
       waveMaterial.dispose();
       atmoGeo.dispose();
       atmoMat.dispose();
+      renderer.dispose();
     };
   }, []);
 
   return (
     <canvas
       ref={canvasRef}
+      aria-hidden="true"
       className="fixed inset-0 w-screen h-screen block pointer-events-none -z-10"
     />
   );
