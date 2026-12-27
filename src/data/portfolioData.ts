@@ -33,6 +33,8 @@ export interface SkillGroup {
   items: string[];
 }
 
+// data/portfolioData.ts
+
 export const PORTFOLIO_DATA = {
   brand: {
     initials: "AMM.",
@@ -50,48 +52,58 @@ export const PORTFOLIO_DATA = {
     eyebrow: "Welcome to my digital space",
     title: "Aung Myint Myat.",
     subtitle:
-      "Full-Stack Developer and Computer Science Student building elegant, scalable, and meaningful solutions.",
+      "Full-Stack Developer and Computer Science student building interactive learning platforms and scalable digital products.",
     primaryCta: { label: "View My Work", href: "#projects" },
     secondaryCta: { label: "Download Resume", href: "/resume.pdf" },
   },
   about: {
     journeyTitle: "The Journey",
     journeyParagraphs: [
-      "Dummy bio paragraph 1 — replace with your academic background and path into software engineering.",
-      "Dummy bio paragraph 2 — replace with what motivates you and how you approach building software.",
+      "I'm a software developer currently pursuing a B.Sc. in Computer Science at Rangsit University (expected 2027). Before starting my degree, I jumped directly into commercial software development in 2023, working on language-education applications built for everyday learners.",
+      "Since then, I've delivered independent freelance projects and am currently building Nova, an interactive language-learning platform. Combining hands-on industry work with formal computer science studies keeps my engineering grounded in both solid fundamentals and real user needs.",
     ],
     focusTitle: "Focus Areas",
     focusParagraphs: [
-      "Dummy focus paragraph 1 — replace with your core engineering strengths (full-stack web, databases, system design, etc.).",
-      "Dummy focus paragraph 2 — replace with community work, side interests, or leadership roles.",
+      "My core strength lies in crafting responsive, full-stack applications—especially interactive EdTech products where smooth lesson flows, clean state management, and engaging UI directly shape how people learn.",
+      "I enjoy working end-to-end across frontend interfaces, backend APIs, and data modeling, focusing on maintainable architecture that scales cleanly as products evolve.",
     ],
   },
   experiences: [
     {
       id: 1,
-      role: "Computer Science Student",
-      company: "Rangsit University",
-      period: "Present",
-      desc: "Pursuing a BSc in Computer Science, focusing on software development, data structures, and algorithms through hands-on engineering projects.",
-      type: "Education",
+      role: "Software Developer", // TODO: Adjust if Full-Stack / Mobile / Co-Founder
+      company: "Nova",
+      period: "2025 – 2027",
+      desc: "Developing an interactive language-education application focused on gamified lessons, structured progression, and engaging daily learning experiences.",
+      type: "Experience",
     },
     {
       id: 2,
-      role: "Role Placeholder",
-      company: "Organization Placeholder",
-      period: "2024 – Present",
-      desc: "Replace with your real experience, achievements, and measurable impact.",
-      type: "Experience",
+      role: "B.Sc. in Computer Science",
+      company: "Rangsit University",
+      period: "2025 – Expected 2028",
+      desc: "Pursuing a bachelor's degree in Computer Science, strengthening foundations in data structures, algorithms, database systems, and software architecture.",
+      type: "Education",
     },
     {
       id: 3,
-      role: "Software Engineer",
-      company: "Previous Company (Placeholder)",
-      period: "Past",
-      desc: "Worked on building scalable web applications and internal tools. Replace with specific highlights.",
+      role: "Freelance Software Developer",
+      company: "Independent / Client Projects",
+      period: "2025",
+      desc: "Designed and delivered custom software solutions for clients end-to-end, handling technical scoping, frontend and backend development, and deployment.",
+      type: "Experience",
+    },
+    {
+      id: 4,
+      role: "Software Developer", // TODO: Adjust to your exact title at Anaget
+      company: "Anaget",
+      period: "2023 – 2024",
+      desc: "Worked on language-education app development, building interactive learning features, refining user interfaces, and maintaining core application functionality.",
       type: "Experience",
     },
   ] as ExperienceItem[],
+
+  // TODO: Replace with your real personal projects & Nova/freelance showcases
   projects: [
     {
       id: 1,
@@ -143,6 +155,8 @@ export const PORTFOLIO_DATA = {
       repoUrl: "https://github.com",
     },
   ] as ProjectItem[],
+
+  // TODO: Update with the exact frameworks/languages you use across Nova, Anaget & personal work
   skills: [
     {
       category: "Frontend",
@@ -159,21 +173,22 @@ export const PORTFOLIO_DATA = {
     {
       category: "Backend & Databases",
       icon: "database",
-      items: ["Node.js", "Java", "PostgreSQL", "REST APIs", "Data Modeling"],
+      items: ["Node.js", "MongoDB", "PostgreSQL", "REST APIs", "Data Modeling"],
     },
     {
       category: "Tools & Workflow",
       icon: "tools",
-      items: ["Git", "Docker", "Linux", "Figma", "CI/CD"],
+      items: ["Git", "Docker", "Figma", "CI/CD"],
     },
   ] as SkillGroup[],
+
+  // TODO: Add your real email, social profiles, and Formspree/Web3Forms endpoint
   contact: {
     blurb:
       "Currently open for new opportunities. Whether you have a question, a project idea, or just want to say hi, I'll get back to you as soon as I can!",
     email: "hello@example.com",
     linkedinUrl: "https://linkedin.com",
     githubUrl: "https://github.com",
-    // Paste a Formspree or Web3Forms endpoint here when ready to receive real emails
     formEndpoint: "",
   },
 };
