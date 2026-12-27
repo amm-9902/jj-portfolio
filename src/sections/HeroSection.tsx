@@ -1,5 +1,5 @@
 // sections/HeroSection.tsx
-import { ChevronDown, FileText, Mail } from "lucide-react";
+import { ChevronDown, Mail } from "lucide-react";
 import { PORTFOLIO_DATA } from "../data/portfolioData";
 
 export default function HeroSection() {
