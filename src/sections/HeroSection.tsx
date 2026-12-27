@@ -25,14 +25,14 @@ export default function HeroSection() {
           >
             {hero.primaryCta.label} <ChevronDown size={18} />
           </a>
-          <a
+          {/* <a
             href={hero.secondaryCta.href}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-white/5 text-slate-200 border border-white/15 hover:bg-white/15 hover:border-white/30 hover:scale-105 transition-all duration-300 backdrop-blur-sm font-medium"
           >
             <FileText size={17} /> {hero.secondaryCta.label}
-          </a>
+          </a> */}
         </div>
 
         <div className="pt-4 flex items-center justify-center gap-5 text-slate-400">
